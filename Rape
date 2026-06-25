@@ -1,0 +1,199 @@
+local repo = "https://raw.githubusercontent.com/mstudio45/LinoriaLib/main/"
+
+local Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
+local ThemeManager = loadstring(game:HttpGet(repo .. "addons/ThemeManager.lua"))()
+local SaveManager = loadstring(game:HttpGet(repo .. "addons/SaveManager.lua"))()
+
+local Window = Library:CreateWindow({
+    Title = "Silents Reborn Script",
+    Center = true,
+    AutoShow = true,
+    Resizable = true,
+    NotifySide = "Left",
+})
+
+local Tabs = { Main = Window:AddTab("Main") }
+local LeftGroupBox = Tabs.Main:AddLeftGroupbox("Main Features")
+local RightGroupBox = Tabs.Main:AddRightGroupbox("Settings")
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+-- ==================== AUTO LIFT ====================
+local isAutoLifting = false
+local currentLiftCooldown = 0.5
+
+local function AutoLiftLoop()
+    while isAutoLifting do
+        pcall(function()
+            game:GetService("ReplicatedStorage").Remotes.Lift:FireServer(5)
+        end)
+        task.wait(currentLiftCooldown)
+    end
+end
+
+LeftGroupBox:AddToggle("AutoLiftToggle", {
+    Text = "Auto Lift",
+    Default = false,
+    Callback = function(v)
+        isAutoLifting = v
+        if v then task.spawn(AutoLiftLoop) end
+    end,
+})
+LeftGroupBox:AddSlider("LiftCooldownSlider", {
+    Text = "Lift Cooldown",
+    Default = 0.5,
+    Min = 0.01,
+    Max = 3,
+    Rounding = 2,
+    Callback = function(v) currentLiftCooldown = v end,
+})
+
+-- ==================== AUTO SELL ====================
+local pos1 = Vector3.new(-415.9687194824219, -54.039154052734375, -50.263641357421875)
+local pos2 = Vector3.new(-360.6640930175781, -52.5, -53.63056564331055)
+
+local sellEnabled = false
+local sellConnection = nil
+
+local function TeleportTo(pos)
+    local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+    if root then root.CFrame = CFrame.new(pos) end
+end
+
+LeftGroupBox:AddToggle("SellToggle", {
+    Text = "Auto Sell",
+    Default = false,
+    Callback = function(Value)
+        sellEnabled = Value
+        if Value then
+            sellConnection = task.spawn(function()
+                local toPos2 = true
+                while sellEnabled do
+                    TeleportTo(toPos2 and pos2 or pos1)
+                    toPos2 = not toPos2
+                    task.wait(0.6)
+                end
+            end)
+        elseif sellConnection then
+            task.cancel(sellConnection)
+            sellConnection = nil
+        end
+    end,
+})
+
+-- ==================== AUTO BUY WEIGHT (Full Sweep 2-144) ====================
+local isAutoBuying = false
+
+local function AutoBuyWeightLoop()
+    while isAutoBuying do
+        for weight = 2, 144 do
+            if not isAutoBuying then break end
+            pcall(function()
+                game:GetService("ReplicatedStorage").Remotes.BuyWeight:FireServer(weight)
+            end)
+            task.wait(0.008)
+        end
+        task.wait(0.008)
+    end
+end
+
+LeftGroupBox:AddToggle("AutoBuyToggle", {
+    Text = "Auto Buy Weight",
+    Default = false,
+    Callback = function(Value)
+        isAutoBuying = Value
+        if Value then task.spawn(AutoBuyWeightLoop) end
+    end,
+})
+
+-- ==================== AUTO BUY STAGE ====================
+local isAutoBuyingStage = false
+
+local function AutoBuyStageLoop()
+    while isAutoBuyingStage do
+        pcall(function()
+            game:GetService("ReplicatedStorage").Remotes.BuyStage:FireServer()
+        end)
+        task.wait(0.008)
+    end
+end
+
+LeftGroupBox:AddToggle("AutoBuyStageToggle", {
+    Text = "Auto Buy Stage (Fast)",
+    Default = false,
+    Callback = function(Value)
+        isAutoBuyingStage = Value
+        if Value then task.spawn(AutoBuyStageLoop) end
+    end,
+})
+
+-- ==================== AUTO REBORN ====================
+local isAutoReborning = false
+
+local function AutoRebornLoop()
+    while isAutoReborning do
+        pcall(function()
+            game:GetService("ReplicatedStorage").Remotes.Reborn:FireServer()
+        end)
+        task.wait(0.008)
+    end
+end
+
+LeftGroupBox:AddToggle("AutoRebornToggle", {
+    Text = "Auto Reborn (Fast)",
+    Default = false,
+    Callback = function(Value)
+        isAutoReborning = Value
+        if Value then task.spawn(AutoRebornLoop) end
+    end,
+})
+
+-- ==================== AUTO PRESS 1 (0.5s) ====================
+local isAutoPressing1 = false
+
+local function AutoPress1Loop()
+    local VirtualInputManager = game:GetService("VirtualInputManager")
+    while isAutoPressing1 do
+        pcall(function()
+            VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.One, false, game)
+            task.wait(0.05)
+            VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.One, false, game)
+        end)
+        task.wait(0.5)
+    end
+end
+
+LeftGroupBox:AddToggle("AutoPress1Toggle", {
+    Text = "Auto Press 1 (Every 0.5s)",
+    Default = false,
+    Callback = function(Value)
+        isAutoPressing1 = Value
+        if Value then task.spawn(AutoPress1Loop) end
+    end,
+})
+
+-- ==================== UTILITY ====================
+LeftGroupBox:AddButton({
+    Text = "Destroy GUI",
+    Func = function() Library:Unload() end,
+})
+
+RightGroupBox:AddButton({
+    Text = "Save Config",
+    Func = function()
+        SaveManager:SaveConfig()
+        Library:Notify("Config Saved!", 3)
+    end,
+})
+
+ThemeManager:SetLibrary(Library)
+SaveManager:SetLibrary(Library)
+SaveManager:BuildConfigSection(RightGroupBox)
+ThemeManager:ApplyToTab(Tabs.Main)
+
+Library:Notify({
+    Title = "Silents Reborn",
+    Content = "Weight sweep 2-144 • Press 1 at 0.5s",
+    Duration = 6,
+})
